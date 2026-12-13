@@ -44,6 +44,11 @@ class HTMLAttributeBinder {
 				continue;
 			}
 
+			if((is_null($value) || ($value instanceof BindableValue && is_null($value->rawValue)))
+			&& !str_contains($attribute->value, "|")) {
+				continue;
+			}
+
 			$bindProperty = $this->getBindProperty($element, $attributeName);
 			$attributeValue = $attribute->value;
 			if(strtolower($bindProperty) === "class") {
@@ -57,31 +62,25 @@ class HTMLAttributeBinder {
 				continue;
 			}
 
-			$isBooleanToggle = is_string($modifier)
-				&& $this->getModifierType($modifier) === "?"
-				&& !str_contains($expression, "=")
-				&& $this->isBooleanAttribute($bindProperty);
-			$hasFilter = str_contains($expression, "|");
-			$rawValue = $value instanceof BindableValue ? $value->rawValue : $value;
-
 			$this->filterPipeline ??= new BindFilterPipeline();
 			[$unfilteredExpression, $filteredValue] = $this->filterPipeline->apply($expression, $value);
-			// Only an explicit null input clears a toggle. A null filter result skips binding.
-			$bindNull = $isBooleanToggle && !$hasFilter && is_null($rawValue);
-			if(is_null($filteredValue) && !$bindNull) {
+			if(is_null($filteredValue)) {
 				continue;
-			}
-			// Object binding stringifies numeric zero, so check the original type before toggling.
-			$toggleValue = $hasFilter ? $filteredValue : $rawValue;
-			if($isBooleanToggle && $toggleValue === "0") {
-				$filteredValue = true;
 			}
 			if(is_string($modifier)) {
 				$modifier = $unfilteredExpression;
+				// Object binding stringifies numeric zero. Only the string "0" is truthy here.
+				$toggleValue = $value instanceof BindableValue && !str_contains($expression, "|")
+					? $value->rawValue
+					: $filteredValue;
+				if($toggleValue === "0"
+				&& $this->getModifierType($modifier) === "?"
+				&& !str_contains($modifier, "=")
+				&& $this->isBooleanAttribute($bindProperty)) {
+					$filteredValue = true;
+				}
 			}
-			$bindValue = is_null($filteredValue)
-				? null
-				: $this->standardiseBindValue($filteredValue);
+			$bindValue = $this->standardiseBindValue($filteredValue);
 
 			$this->setBindProperty(
 				$element,
@@ -481,7 +480,7 @@ class HTMLAttributeBinder {
 				$element->setAttribute($attribute, $bindValue);
 			}
 			else {
-				if(!is_null($bindValue) || $this->isBooleanAttribute($attribute)) {
+				if(!is_null($bindValue)) {
 					$element->removeAttribute($attribute);
 				}
 			}
