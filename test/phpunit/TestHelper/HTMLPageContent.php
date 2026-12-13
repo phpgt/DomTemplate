@@ -107,6 +107,10 @@ HTML;
 <!doctype html><html><body><input id="flag" type="checkbox" data-bind:checked="?enabled=1" checked /></body></html>
 HTML;
 
+	const HTML_BOOLEAN_CHECKBOX_AT_NAME = <<<HTML
+<!doctype html><html><body><input id="overview-graph" type="checkbox" name="overviewGraph" data-bind:checked="?@name" checked /></body></html>
+HTML;
+
 	const HTML_ATTRIBUTE_BIND_DEBUG = <<<HTML
 <!doctype html><section data-bind-debug><output data-bind:data-attr1="key1" data-bind:data-attr2="key2">Nothing is bound</output></section>
 HTML;

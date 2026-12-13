@@ -44,11 +44,6 @@ class HTMLAttributeBinder {
 				continue;
 			}
 
-			if((is_null($value) || ($value instanceof BindableValue && is_null($value->rawValue)))
-			&& !str_contains($attribute->value, "|")) {
-				continue;
-			}
-
 			$bindProperty = $this->getBindProperty($element, $attributeName);
 			$attributeValue = $attribute->value;
 			if(strtolower($bindProperty) === "class") {
@@ -62,15 +57,27 @@ class HTMLAttributeBinder {
 				continue;
 			}
 
+			$isNullValue = is_null($value)
+				|| ($value instanceof BindableValue && is_null($value->rawValue));
+			$isBooleanToggle = is_string($modifier)
+				&& $this->getModifierType($modifier) === "?"
+				&& $this->isBooleanAttribute($bindProperty);
+			if($isNullValue && !$isBooleanToggle
+			&& !str_contains($attribute->value, "|")) {
+				continue;
+			}
+
 			$this->filterPipeline ??= new BindFilterPipeline();
 			[$unfilteredExpression, $filteredValue] = $this->filterPipeline->apply($expression, $value);
-			if(is_null($filteredValue)) {
+			if(is_null($filteredValue) && !$isBooleanToggle) {
 				continue;
 			}
 			if(is_string($modifier)) {
 				$modifier = $unfilteredExpression;
 			}
-			$bindValue = $this->standardiseBindValue($filteredValue);
+			$bindValue = is_null($filteredValue)
+				? null
+				: $this->standardiseBindValue($filteredValue);
 
 			$this->setBindProperty(
 				$element,
@@ -470,11 +477,41 @@ class HTMLAttributeBinder {
 				$element->setAttribute($attribute, $bindValue);
 			}
 			else {
-				if(!is_null($bindValue)) {
+				if(!is_null($bindValue) || $this->isBooleanAttribute($attribute)) {
 					$element->removeAttribute($attribute);
 				}
 			}
 		}
+	}
+
+	private function isBooleanAttribute(string $attribute):bool {
+		return in_array(strtolower($attribute), [
+			"allowfullscreen",
+			"async",
+			"autofocus",
+			"autoplay",
+			"checked",
+			"controls",
+			"default",
+			"defer",
+			"disabled",
+			"formnovalidate",
+			"hidden",
+			"inert",
+			"ismap",
+			"itemscope",
+			"loop",
+			"multiple",
+			"muted",
+			"nomodule",
+			"novalidate",
+			"open",
+			"playsinline",
+			"readonly",
+			"required",
+			"reversed",
+			"selected",
+		], true);
 	}
 
 	private function getTokenList(

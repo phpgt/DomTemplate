@@ -290,6 +290,35 @@ class HTMLAttributeBinderTest extends TestCase {
 		self::assertSame("Not bound", $img->alt);
 	}
 
+	public function testBind_modifierQuestion_booleanAttribute_nullString():void {
+		$document = new HTMLDocument(HTMLPageContent::HTML_BOOLEAN_CHECKBOX_AT_NAME);
+		$sut = new HTMLAttributeBinder();
+		$input = $document->getElementById("overview-graph");
+		$sut->expandAttributes($input);
+		self::assertTrue($input->checked);
+		$sut->bind("overviewGraph", null, $input);
+		self::assertFalse($input->checked);
+	}
+
+	public function testBind_modifierQuestion_booleanAttribute_emptyString():void {
+		$document = new HTMLDocument(HTMLPageContent::HTML_BOOLEAN_CHECKBOX_AT_NAME);
+		$sut = new HTMLAttributeBinder();
+		$input = $document->getElementById("overview-graph");
+		$sut->expandAttributes($input);
+		$sut->bind("overviewGraph", "", $input);
+		self::assertFalse($input->checked);
+	}
+
+	public function testBind_modifierQuestion_booleanAttribute_nonEmptyString():void {
+		$document = new HTMLDocument(HTMLPageContent::HTML_BOOLEAN_CHECKBOX_AT_NAME);
+		$sut = new HTMLAttributeBinder();
+		$input = $document->getElementById("overview-graph");
+		$input->checked = false;
+		$sut->expandAttributes($input);
+		$sut->bind("overviewGraph", "graph", $input);
+		self::assertTrue($input->checked);
+	}
+
 	public function testBind_modifierQuestion_withValue():void {
 		$document = new HTMLDocument(HTMLPageContent::HTML_DIFFERENT_BIND_PROPERTIES);
 		$sut = new HTMLAttributeBinder();
