@@ -57,20 +57,24 @@ class HTMLAttributeBinder {
 				continue;
 			}
 
-			$isNullValue = is_null($value)
-				|| ($value instanceof BindableValue && is_null($value->rawValue));
 			$isBooleanToggle = is_string($modifier)
 				&& $this->getModifierType($modifier) === "?"
+				&& !str_contains($expression, "=")
 				&& $this->isBooleanAttribute($bindProperty);
-			if($isNullValue && !$isBooleanToggle
-			&& !str_contains($attribute->value, "|")) {
-				continue;
-			}
+			$hasFilter = str_contains($expression, "|");
+			$rawValue = $value instanceof BindableValue ? $value->rawValue : $value;
 
 			$this->filterPipeline ??= new BindFilterPipeline();
 			[$unfilteredExpression, $filteredValue] = $this->filterPipeline->apply($expression, $value);
-			if(is_null($filteredValue) && !$isBooleanToggle) {
+			// Only an explicit null input clears a toggle. A null filter result skips binding.
+			$bindNull = $isBooleanToggle && !$hasFilter && is_null($rawValue);
+			if(is_null($filteredValue) && !$bindNull) {
 				continue;
+			}
+			// Object binding stringifies numeric zero, so check the original type before toggling.
+			$toggleValue = $hasFilter ? $filteredValue : $rawValue;
+			if($isBooleanToggle && $toggleValue === "0") {
+				$filteredValue = true;
 			}
 			if(is_string($modifier)) {
 				$modifier = $unfilteredExpression;
