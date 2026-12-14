@@ -2772,6 +2772,98 @@ PHP);
 		self::assertSame("€25.00", $rows[1]->cells[1]->textContent);
 	}
 
+	#[DataProvider("checkboxValues")]
+	public function testCheckboxByName(mixed $value, bool $expected):void {
+		$document = new HTMLDocument(
+			'<input type="checkbox" name="overviewGraph" data-bind:checked="?@name"'
+			. ($expected ? '' : ' checked') . '>'
+			. '<button name="overviewGraph" data-bind:disabled="!?@name"'
+			. ($expected ? ' disabled' : '') . '></button>'
+		);
+		$this->createFilterBinder($document)->bindData((object)["overviewGraph" => $value]);
+		self::assertSame($expected, $document->querySelector("input")->hasAttribute("checked"));
+		self::assertSame(!$expected, $document->querySelector("button")->hasAttribute("disabled"));
+	}
+
+	public static function checkboxValues():array {
+		return [
+			"empty" => ["", false],
+			"text" => ["graph", true],
+			"zero string" => ["0", true],
+			"false string" => ["false", true],
+			"space" => [" ", true],
+			"false" => [false, false],
+			"true" => [true, true],
+			"integer zero" => [0, false],
+			"integer one" => [1, true],
+		];
+	}
+
+	public function testCheckboxByNamePreservesDefaultsOnNull():void {
+		$document = new HTMLDocument(
+			'<input name="graph" checked data-bind:checked="?@name">'
+			. '<input name="graph" data-bind:checked="!?@name">'
+		);
+		$this->createFilterBinder($document)->bindData((object)["graph" => null]);
+		$inputs = $document->querySelectorAll("input");
+		self::assertTrue($inputs[0]->hasAttribute("checked"));
+		self::assertFalse($inputs[1]->hasAttribute("checked"));
+		foreach($inputs as $input) {
+			self::assertTrue($input->hasAttribute("data-bind:checked"));
+		}
+	}
+
+	public function testCheckboxByNameRebind():void {
+		$document = new HTMLDocument('<input type="checkbox" name="graph" data-bind:checked="?@name" data-rebind>');
+		$binder = $this->createFilterBinder($document);
+		$input = $document->querySelector("input");
+		foreach([["yes", true], [null, true], ["", false], [null, false], ["0", true]] as [$value, $expected]) {
+			$binder->bindKeyValue("graph", $value);
+			self::assertSame($expected, $input->hasAttribute("checked"));
+		}
+	}
+
+	public function testCheckboxByNameKeepsComparisonAndUnrelatedDefaults():void {
+		$document = new HTMLDocument(
+			'<input name="graph" value="0" data-bind:checked="?@name=@value">'
+			. '<input name="other" checked data-bind:checked="?@name">'
+			. '<input name="unknown" value="default" data-bind:value="@name">'
+		);
+		$this->createFilterBinder($document)->bindData((object)["graph" => "1", "unknown" => null]);
+		$inputs = $document->querySelectorAll("input");
+		self::assertFalse($inputs[0]->hasAttribute("checked"));
+		self::assertTrue($inputs[1]->hasAttribute("checked"));
+		self::assertSame("default", $inputs[2]->getAttribute("value"));
+	}
+
+	public function testCheckboxByNameSkipsNullComparison():void {
+		$document = new HTMLDocument('<input type="checkbox" name="graph" checked data-bind:checked="?@name=1">');
+		$binder = $this->createFilterBinder($document);
+		$input = $document->querySelector("input");
+		$binder->bindKeyValue("graph", null);
+		self::assertTrue($input->hasAttribute("checked"));
+		self::assertTrue($input->hasAttribute("data-bind:checked"));
+		$binder->bindKeyValue("graph", "0");
+		self::assertFalse($input->hasAttribute("checked"));
+	}
+
+	public function testCheckboxByNameUsesFilterResult():void {
+		$document = new HTMLDocument('<input type="checkbox" name="graph" checked data-bind:checked="?@name|label">');
+		$binder = $this->createFilterBinder($document);
+		$binder->registerBindFilter(new class extends BindFilter {
+			public function label(int $value):?string {
+				return $value < 0 ? null : (string)$value;
+			}
+		});
+		$input = $document->querySelector("input");
+		$binder->bindKeyValue("graph", -1);
+		self::assertTrue($input->hasAttribute("checked"));
+		self::assertTrue($input->hasAttribute("data-bind:checked"));
+		$input->removeAttribute("checked");
+		$binder->bindData((object)["graph" => 0]);
+		self::assertTrue($input->hasAttribute("checked"));
+	}
+
 	private function createFilterBinder(HTMLDocument $document):DocumentBinder {
 		$binder = new DocumentBinder($document);
 		$binder->setDependencies(...$this->documentBinderDependencies($document));

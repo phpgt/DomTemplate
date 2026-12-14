@@ -69,6 +69,16 @@ class HTMLAttributeBinder {
 			}
 			if(is_string($modifier)) {
 				$modifier = $unfilteredExpression;
+				// Object binding stringifies numeric zero. Only the string "0" is truthy here.
+				$toggleValue = $value instanceof BindableValue && !str_contains($expression, "|")
+					? $value->rawValue
+					: $filteredValue;
+				if($toggleValue === "0"
+				&& $this->getModifierType($modifier) === "?"
+				&& !str_contains($modifier, "=")
+				&& $this->isBooleanAttribute($bindProperty)) {
+					$filteredValue = true;
+				}
 			}
 			$bindValue = $this->standardiseBindValue($filteredValue);
 
@@ -475,6 +485,36 @@ class HTMLAttributeBinder {
 				}
 			}
 		}
+	}
+
+	private function isBooleanAttribute(string $attribute):bool {
+		return in_array(strtolower($attribute), [
+			"allowfullscreen",
+			"async",
+			"autofocus",
+			"autoplay",
+			"checked",
+			"controls",
+			"default",
+			"defer",
+			"disabled",
+			"formnovalidate",
+			"hidden",
+			"inert",
+			"ismap",
+			"itemscope",
+			"loop",
+			"multiple",
+			"muted",
+			"nomodule",
+			"novalidate",
+			"open",
+			"playsinline",
+			"readonly",
+			"required",
+			"reversed",
+			"selected",
+		], true);
 	}
 
 	private function getTokenList(
